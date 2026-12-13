@@ -55,13 +55,7 @@ input[type=text],select{background:#32253a;color:#fff;border:1px solid #5a4766;b
 <button class="b" onclick="$('file').click()">🖼️</button>
 <button class="b" id="t_pg" onclick="setTool('pg')">📖</button></div>
 <input type="file" id="file" accept="image/*" hidden>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-/* ===== FIREBASE AYARI: Firebase konsolundan aldığın config'i buraya yapıştır. null kalırsa sadece bu cihazda saklanır. ===== */
-const FB = null; // örn: {apiKey:"...",authDomain:"...",projectId:"...",appId:"..."}
-
 const W=700,H=960,$=id=>document.getElementById(id),uid=()=>Math.random().toString(36).slice(2,9);
 const BG={lined:'repeating-linear-gradient(#fffdf5 0 31px,#a9cdea 31px 32px)',grid:'linear-gradient(#b9d3e8 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,#b9d3e8 1px,transparent 1px) 0 0/28px 28px,#fffdf5',dots:'radial-gradient(#b7a99a 1.5px,transparent 1.6px) 0 0/26px 26px,#fffdf5',plain:'#fffdf5',cream:'#f3e6c8',pink:'#fde4ec',night:'#262b45'};
 const BGN={lined:'Çizgili',grid:'Kareli',dots:'Noktalı',plain:'Düz',cream:'Krem',pink:'Pembe',night:'Gece'};
@@ -69,20 +63,29 @@ const FONTS=['Caveat','Patrick Hand','Dancing Script'];
 const EM='✨ 🌟 ⭐ 💫 🌈 ☀️ 🌙 🔥 💖 💜 💛 🦋 🌸 🌷 🌻 🍀 🌿 🌊 🏝️ ✈️ 🌍 🗼 🏠 🚗 💰 💍 📚 🎓 🎯 🏆 💪 🧘 🎨 🎵 🎬 📸 🐶 🐱 ☕ 🍰 🎂 🎁 🎉 🧿 🕊️ 👑 💎 🪄 🖤 ❤️ 🙏 😍 😎 🥳 ➡️ ✅ 📌 ✂️ 🎀'.split(' ');
 const COLS=['#222222','#e4577a','#7b4a8a','#2b6cb0','#2f9e6e','#f2a900','#ffffff'];
 
-let S,cur=0,curId='cover',tool='sel',sel=null,edit=0,busy=0,pend=0,dirty=new Set(),tm,pen={c:'#222222',w:4,e:0},db=null,auth=null,first=1;
+let S,cur=0,curId='cover',tool='sel',sel=null,edit=0,busy=0,pend=0,dirty=new Set(),tm,pen={c:'#222222',w:4,e:0},dirtyF=0,syncing=0,KEY=localStorage.dk||'';
 function def(){return{order:['cover','deneme'],p:{
  cover:{id:'cover',cover:1,title:'Kapak',bg:'#6e3a6e',str:[],items:[{id:uid(),t:'text',x:130,y:330,s:84,r:-4,v:'2027\nHayallerim',f:'Caveat',c:'#ffe9a8'},{id:uid(),t:'st',x:520,y:90,s:90,r:12,v:'✨'}]},
  deneme:{id:'deneme',title:'Deneme Sayfası',bg:'lined',str:[],items:[{id:uid(),t:'text',x:60,y:70,s:48,r:-2,v:'Deneme sayfası ✨\nBurada her şeyi dene!',f:'Caveat',c:'#2b2b6b'},{id:uid(),t:'st',x:480,y:420,s:90,r:-10,v:'🌈'}]}}}}
 try{S=JSON.parse(localStorage.dh)}catch(e){}
 if(!S||!S.order)S=def();
+S.del=S.del||{};
+{const m=location.hash.match(/k=([\w-]+)/);if(m){KEY=m[1];localStorage.dk=KEY;history.replaceState(0,'',location.pathname)}}
 const ord=()=>S.order.filter(i=>S.p[i]),P=()=>S.p[ord()[cur]]||S.p[ord()[0]],it=()=>P().items.find(i=>i.id==sel);
 
+const API='https://jsonblob.com/api/jsonBlob/',HD={'Content-Type':'application/json',Accept:'application/json'};
 function sync(m){$('cl').textContent=m||''}
-function save(id){dirty.add(id||P().id);localStorage.dh=JSON.stringify(S);clearTimeout(tm);tm=setTimeout(push,500);if(db)sync('⏳')}
-function push(){if(!db||!auth.currentUser)return;const col=cl(),b=db.batch();
- dirty.forEach(id=>{if(id=='_meta')b.set(col.doc('_meta'),{order:S.order});else if(S.p[id])b.set(col.doc(id),{j:JSON.stringify(S.p[id]),t:Date.now()});else b.delete(col.doc(id))});
- dirty.clear();b.commit().then(()=>sync('✓')).catch(e=>sync('⚠️'))}
-const cl=()=>db.collection('users/'+auth.currentUser.uid+'/defter');
+function save(id){const n=Date.now(),p=id?S.p[id]:P();if(p)p.ts=n;if(dirty.has('_meta'))S.ots=n;dirty.forEach(i=>{if(i!='_meta'&&!S.p[i])S.del[i]=n});dirty.clear();
+ localStorage.dh=JSON.stringify(S);dirtyF=1;clearTimeout(tm);tm=setTimeout(sy,800);if(KEY)sync('⏳')}
+function merge(r){let ch=0;const d=Object.assign({},r.del,S.del),T=x=>x&&x.ts||0;
+ for(const id in r.p){const a=S.p[id],b=r.p[id];if((d[id]||0)>T(b))continue;if(!a||T(b)>T(a)){S.p[id]=b;ch=1}}
+ for(const id in d)if(S.p[id]&&T(S.p[id])<d[id]){delete S.p[id];ch=1}
+ S.del=d;if((r.ots||0)>(S.ots||0)){S.order=r.order;S.ots=r.ots;ch=1}
+ Object.keys(S.p).forEach(i=>{if(!S.order.includes(i))S.order.push(i)});return ch}
+async function sy(){if(!KEY||syncing||busy||edit)return;syncing=1;
+ try{const r=await fetch(API+KEY,{headers:HD});if(r.ok&&merge(await r.json())){localStorage.dh=JSON.stringify(S);cur=Math.max(0,ord().indexOf(curId));pend=1;flush()}
+  if(dirtyF){dirtyF=0;const w=await fetch(API+KEY,{method:'PUT',headers:HD,body:JSON.stringify(S)});if(!w.ok)throw 0}sync('✓')}
+ catch(e){sync('⚠️')}syncing=0}
 function flush(){if(pend&&!busy&&!edit){pend=0;render()}}
 
 function fit(){const w=$('wrap'),k=Math.min(w.clientWidth/W,w.clientHeight/H);$('stage').style.transform=`scale(${k})`;return k}
@@ -156,16 +159,12 @@ function mv(i,d){const o=S.order;[o[i],o[i+d]]=[o[i+d],o[i]];dirty.add('_meta');
 function delPg(i){const id=ord()[i];if(!confirm(S.p[id].title+' sayfası silinsin mi?'))return;S.order=S.order.filter(x=>x!=id);delete S.p[id];dirty.add('_meta');dirty.add(id);save();go(Math.min(i,ord().length-1))}
 
 /* bulut */
-function cloud(){if(!FB){alert('Senkronizasyon kapalı: index.html içindeki FB ayarına Firebase config\'ini yapıştır.');return}
- if(auth.currentUser){if(confirm('Hesaptan çıkış yapılsın mı?'))auth.signOut();return}
- const g=new firebase.auth.GoogleAuthProvider();auth.signInWithPopup(g).catch(()=>auth.signInWithRedirect(g))}
-if(FB&&window.firebase){firebase.initializeApp(FB);auth=firebase.auth();db=firebase.firestore();db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
- auth.onAuthStateChanged(u=>{if(!u){sync('giriş yap');return}sync('⏳');first=1;
-  cl().onSnapshot(sn=>{
-   if(first){if(sn.metadata.fromCache&&sn.empty)return;first=0;if(sn.empty){S.order.forEach(i=>dirty.add(i));dirty.add('_meta');push();return}}
-   sn.docChanges().forEach(c=>{const d=c.doc;if(d.metadata.hasPendingWrites)return;
-    if(d.id=='_meta')S.order=d.data().order;else if(c.type=='removed')delete S.p[d.id];else S.p[d.id]=JSON.parse(d.data().j)});
-   localStorage.dh=JSON.stringify(S);cur=Math.max(0,ord().indexOf(curId));pend=1;flush();if(!sn.metadata.hasPendingWrites)sync('✓')})})}
-
+async function cloud(){const link=()=>location.origin+location.pathname+'#k='+KEY;
+ if(!KEY){if(!confirm('Senkronizasyon başlatılsın mı? Sonra çıkan bağlantıyı diğer cihazında bir kere açman yeterli.'))return;
+  try{const r=await fetch(API,{method:'POST',headers:HD,body:JSON.stringify(S)});const l=r.headers.get('Location')||r.headers.get('X-jsonblob')||'';KEY=l.split('/').pop();if(!KEY)throw 0;localStorage.dk=KEY;sync('✓')}
+  catch(e){alert('Senkron servisine bağlanılamadı. İnternetini kontrol edip tekrar dene.');return}}
+ try{await navigator.clipboard.writeText(link())}catch(e){}
+ prompt('Diğer cihazında bu bağlantıyı bir kere aç (kopyalandı). Bağlantıyı kimseyle paylaşma:',link())}
+setInterval(sy,5000);addEventListener('focus',sy);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sy()});if(KEY)sy();
 render();
 </script></body></html>
