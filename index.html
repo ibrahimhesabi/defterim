@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>2027 Hayal Defterim</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Dancing+Script:wght@500;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#2b2030 radial-gradient(#3a2c40,#241a29);font-family:system-ui,sans-serif;color:#fff}
+#top,#bot{position:fixed;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px;background:#1d1521;z-index:5}
+#top{top:0}#bot{bottom:0;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+button,select,input{font:inherit}
+.b{background:#43364a;color:#fff;border:0;border-radius:10px;padding:8px 11px;font-size:18px;cursor:pointer}
+.b.on{background:#e4577a}
+#ttl{flex:1;text-align:center;font:700 24px Caveat,cursive;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cl{font-size:12px;opacity:.8}
+#wrap{position:fixed;top:52px;bottom:60px;left:0;right:0;perspective:1400px}
+#stage{position:absolute;left:50%;top:50%;width:700px;height:960px;margin:-480px 0 0 -350px;overflow:hidden;box-shadow:0 10px 40px #000a;touch-action:none;border-radius:4px}
+#stage.cover{border-radius:6px 20px 20px 6px;box-shadow:inset 16px 0 20px -10px #0009,inset -2px 0 6px #fff3,0 10px 40px #000a}
+#cv,#items{position:absolute;inset:0}
+#cv{width:700px;height:960px;pointer-events:none}
+body.draw #cv{pointer-events:auto;cursor:crosshair}
+#items{pointer-events:none}
+.it{position:absolute;pointer-events:auto;touch-action:none;line-height:1.1;white-space:pre;cursor:move;padding:2px;user-select:none;-webkit-user-select:none}
+.it.tx[contenteditable=true]{user-select:text;-webkit-user-select:text;cursor:text;outline:2px solid #e4577a}
+.it.sel{outline:2px dashed #e4577a;outline-offset:3px}
+.it img{display:block;border:8px solid #fff;border-bottom-width:26px;box-shadow:0 3px 8px #0006;pointer-events:none}
+body.draw .it{pointer-events:none}
+.pn{position:fixed;bottom:64px;left:8px;right:8px;max-width:540px;margin:auto;background:#1d1521f2;border-radius:14px;padding:10px;display:none;z-index:6;max-height:55vh;overflow:auto}
+.pn.show{display:block}
+#sel{display:none;flex-wrap:wrap;gap:6px;justify-content:center;bottom:116px}
+#sel.show{display:flex}
+#stk{grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:4px}
+#stk.show{display:grid}
+#stk button{font-size:30px;background:none;border:0;cursor:pointer}
+.sw{width:30px;height:30px;border-radius:50%;border:3px solid #fff5;display:inline-block;margin:3px;cursor:pointer}
+.sw.on{border-color:#fff}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+.pr{display:flex;gap:6px;align-items:center;margin:4px 0}
+.pr span{flex:1;padding:8px;border-radius:8px;background:#32253a;cursor:pointer}
+.pr span.on{background:#6b3b5e}
+input[type=text],select{background:#32253a;color:#fff;border:1px solid #5a4766;border-radius:8px;padding:7px;flex:1;min-width:0}
+</style></head><body>
+<div id="top"><button class="b" onclick="nav(-1)">◀</button><div id="ttl"></div><button class="b" id="cb" onclick="cloud()">☁️</button><span id="cl"></span><button class="b" onclick="nav(1)">▶</button></div>
+<div id="wrap"><div id="stage"><canvas id="cv"></canvas><div id="items"></div></div></div>
+<div class="pn" id="sel">
+<button class="b" onclick="act('-')">➖</button><button class="b" onclick="act('+')">➕</button><button class="b" onclick="act('<')">↺</button><button class="b" onclick="act('>')">↻</button><button class="b" onclick="startEdit()">✏️</button><button class="b" onclick="act('font')">Aa</button><input type="color" id="col" style="width:44px;height:40px;border:0;background:none" oninput="setCol(this.value)"><button class="b" onclick="act('up')">⬆️</button><button class="b" onclick="act('del')">🗑️</button></div>
+<div class="pn" id="stk"></div>
+<div class="pn" id="penp"><div id="sws"></div><div class="row"><input type="color" id="pc" oninput="pen.c=this.value;pen.e=0;penUI()"><input type="range" id="pw" min="1" max="30" value="4" oninput="pen.w=+this.value" style="flex:1"><button class="b" id="er" onclick="pen.e=!pen.e;penUI()">🧽</button><button class="b" onclick="undo()">↶</button></div></div>
+<div class="pn" id="pgp"></div>
+<div id="bot">
+<button class="b on" id="t_sel" onclick="setTool('sel')">👆</button>
+<button class="b" id="t_draw" onclick="setTool('draw')">🖊️</button>
+<button class="b" onclick="addText()">T</button>
+<button class="b" id="t_stk" onclick="setTool('stk')">⭐</button>
+<button class="b" onclick="$('file').click()">🖼️</button>
+<button class="b" id="t_pg" onclick="setTool('pg')">📖</button></div>
+<input type="file" id="file" accept="image/*" hidden>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ===== FIREBASE AYARI: Firebase konsolundan aldığın config'i buraya yapıştır. null kalırsa sadece bu cihazda saklanır. ===== */
+const FB = null; // örn: {apiKey:"...",authDomain:"...",projectId:"...",appId:"..."}
+
+const W=700,H=960,$=id=>document.getElementById(id),uid=()=>Math.random().toString(36).slice(2,9);
+const BG={lined:'repeating-linear-gradient(#fffdf5 0 31px,#a9cdea 31px 32px)',grid:'linear-gradient(#b9d3e8 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,#b9d3e8 1px,transparent 1px) 0 0/28px 28px,#fffdf5',dots:'radial-gradient(#b7a99a 1.5px,transparent 1.6px) 0 0/26px 26px,#fffdf5',plain:'#fffdf5',cream:'#f3e6c8',pink:'#fde4ec',night:'#262b45'};
+const BGN={lined:'Çizgili',grid:'Kareli',dots:'Noktalı',plain:'Düz',cream:'Krem',pink:'Pembe',night:'Gece'};
+const FONTS=['Caveat','Patrick Hand','Dancing Script'];
+const EM='✨ 🌟 ⭐ 💫 🌈 ☀️ 🌙 🔥 💖 💜 💛 🦋 🌸 🌷 🌻 🍀 🌿 🌊 🏝️ ✈️ 🌍 🗼 🏠 🚗 💰 💍 📚 🎓 🎯 🏆 💪 🧘 🎨 🎵 🎬 📸 🐶 🐱 ☕ 🍰 🎂 🎁 🎉 🧿 🕊️ 👑 💎 🪄 🖤 ❤️ 🙏 😍 😎 🥳 ➡️ ✅ 📌 ✂️ 🎀'.split(' ');
+const COLS=['#222222','#e4577a','#7b4a8a','#2b6cb0','#2f9e6e','#f2a900','#ffffff'];
+
+let S,cur=0,curId='cover',tool='sel',sel=null,edit=0,busy=0,pend=0,dirty=new Set(),tm,pen={c:'#222222',w:4,e:0},db=null,auth=null,first=1;
+function def(){return{order:['cover','deneme'],p:{
+ cover:{id:'cover',cover:1,title:'Kapak',bg:'#6e3a6e',str:[],items:[{id:uid(),t:'text',x:130,y:330,s:84,r:-4,v:'2027\nHayallerim',f:'Caveat',c:'#ffe9a8'},{id:uid(),t:'st',x:520,y:90,s:90,r:12,v:'✨'}]},
+ deneme:{id:'deneme',title:'Deneme Sayfası',bg:'lined',str:[],items:[{id:uid(),t:'text',x:60,y:70,s:48,r:-2,v:'Deneme sayfası ✨\nBurada her şeyi dene!',f:'Caveat',c:'#2b2b6b'},{id:uid(),t:'st',x:480,y:420,s:90,r:-10,v:'🌈'}]}}}}
+try{S=JSON.parse(localStorage.dh)}catch(e){}
+if(!S||!S.order)S=def();
+const ord=()=>S.order.filter(i=>S.p[i]),P=()=>S.p[ord()[cur]]||S.p[ord()[0]],it=()=>P().items.find(i=>i.id==sel);
+
+function sync(m){$('cl').textContent=m||''}
+function save(id){dirty.add(id||P().id);localStorage.dh=JSON.stringify(S);clearTimeout(tm);tm=setTimeout(push,500);if(db)sync('⏳')}
+function push(){if(!db||!auth.currentUser)return;const col=cl(),b=db.batch();
+ dirty.forEach(id=>{if(id=='_meta')b.set(col.doc('_meta'),{order:S.order});else if(S.p[id])b.set(col.doc(id),{j:JSON.stringify(S.p[id]),t:Date.now()});else b.delete(col.doc(id))});
+ dirty.clear();b.commit().then(()=>sync('✓')).catch(e=>sync('⚠️'))}
+const cl=()=>db.collection('users/'+auth.currentUser.uid+'/defter');
+function flush(){if(pend&&!busy&&!edit){pend=0;render()}}
+
+function fit(){const w=$('wrap'),k=Math.min(w.clientWidth/W,w.clientHeight/H);$('stage').style.transform=`scale(${k})`;return k}
+addEventListener('resize',fit);
+function render(){
+ const p=P(),st=$('stage');curId=p.id;cur=ord().indexOf(p.id);
+ if(p.cover){st.className='cover';st.style.background=`linear-gradient(90deg,#0005 0,#0000 4%,#fff2 5%,#0000 7%),radial-gradient(#fff2 1px,transparent 1.3px) 0 0/6px 6px,${p.bg}`}
+ else{st.className='';st.style.background=BG[p.bg]||BG.plain}
+ $('ttl').textContent=p.cover?'📕 Kapak':p.title;
+ $('items').innerHTML='';p.items.forEach(mk);drawAll();fit();
+ if(sel&&!it())sel=null;showSel();if($('pgp').classList.contains('show'))pgPanel()}
+function mk(i){const d=document.createElement('div');d.className='it'+(i.t=='text'?' tx':'')+(i.id==sel?' sel':'');d.dataset.id=i.id;
+ d.style.cssText=`left:${i.x}px;top:${i.y}px;transform:rotate(${i.r||0}deg);font-size:${i.s}px`;
+ if(i.t=='text'){d.textContent=i.v;d.style.fontFamily=`'${i.f}',cursive`;d.style.color=i.c}
+ else if(i.t=='img'){const m=new Image();m.src=i.v;m.style.width=i.s+'px';d.appendChild(m)}
+ else d.textContent=i.v;
+ d.onpointerdown=e=>down(e,i,d);$('items').appendChild(d)}
+function pick(id){sel=id;document.querySelectorAll('.it').forEach(x=>x.classList.toggle('sel',x.dataset.id==id));showSel()}
+function showSel(){$('sel').classList.toggle('show',!!sel&&tool!='draw');const i=sel&&it();if(i&&i.t=='text')$('col').value=i.c}
+$('stage').onpointerdown=e=>{if(e.target.id=='stage'||e.target.id=='items')pick(null)};
+function down(e,i,d){if(edit==i.id)return;e.preventDefault();pick(i.id);
+ const r=$('stage').getBoundingClientRect(),k=W/r.width,sx=e.clientX,sy=e.clientY,ox=i.x,oy=i.y;let mv=0;busy=1;d.setPointerCapture(e.pointerId);
+ d.onpointermove=ev=>{mv=1;i.x=ox+(ev.clientX-sx)*k;i.y=oy+(ev.clientY-sy)*k;d.style.left=i.x+'px';d.style.top=i.y+'px'};
+ d.onpointerup=()=>{d.onpointermove=d.onpointerup=null;busy=0;if(mv)save();flush()}}
+function add(o){const i=Object.assign({id:uid(),x:250,y:380,r:0},o);P().items.push(i);sel=i.id;save();render();return i}
+function act(a){const i=it();if(!i)return;const p=P();
+ if(a=='+')i.s=Math.round(i.s*1.12);if(a=='-')i.s=Math.max(10,Math.round(i.s/1.12));
+ if(a=='<')i.r=(i.r||0)-8;if(a=='>')i.r=(i.r||0)+8;
+ if(a=='del'){p.items=p.items.filter(x=>x!=i);sel=null}
+ if(a=='up'){p.items=p.items.filter(x=>x!=i);p.items.push(i)}
+ if(a=='font'&&i.t=='text')i.f=FONTS[(FONTS.indexOf(i.f)+1)%FONTS.length];
+ save();render()}
+function setCol(v){const i=it();if(i&&i.t=='text'){i.c=v;save();render()}}
+function addText(){setTool('sel');add({t:'text',s:44,v:'Hayalim…',f:'Caveat',c:'#2b2b6b'});startEdit()}
+function startEdit(){const i=it();if(!i||i.t!='text')return;const d=document.querySelector(`.it[data-id="${i.id}"]`);edit=i.id;d.contentEditable=true;d.focus();
+ const r=document.createRange();r.selectNodeContents(d);const g=getSelection();g.removeAllRanges();g.addRange(r);
+ d.onblur=()=>{i.v=d.innerText.replace(/\n$/,'')||'…';edit=0;d.contentEditable=false;save();render();flush()}}
+
+/* çizim */
+const cv=$('cv'),cx=cv.getContext('2d');cv.width=W*2;cv.height=H*2;
+function drawS(s){cx.save();cx.scale(2,2);cx.globalCompositeOperation=s.e?'destination-out':'source-over';cx.strokeStyle=s.c;cx.lineWidth=s.w;cx.lineCap=cx.lineJoin='round';cx.beginPath();const q=s.p;cx.moveTo(q[0],q[1]);if(q.length==2)cx.lineTo(q[0]+.1,q[1]);for(let k=2;k<q.length;k+=2)cx.lineTo(q[k],q[k+1]);cx.stroke();cx.restore()}
+function drawAll(){cx.clearRect(0,0,cv.width,cv.height);P().str.forEach(drawS)}
+cv.onpointerdown=e=>{if(tool!='draw')return;const r=cv.getBoundingClientRect(),k=W/r.width,s={c:pen.c,w:pen.e?pen.w*4:pen.w,e:pen.e?1:0,p:[]};
+ const pt=ev=>s.p.push(+((ev.clientX-r.left)*k).toFixed(1),+((ev.clientY-r.top)*k).toFixed(1));
+ pt(e);P().str.push(s);busy=1;cv.setPointerCapture(e.pointerId);drawS(s);
+ cv.onpointermove=ev=>{pt(ev);drawS({c:s.c,w:s.w,e:s.e,p:s.p.slice(-4)})};
+ cv.onpointerup=()=>{cv.onpointermove=cv.onpointerup=null;busy=0;save();flush()}};
+function undo(){P().str.pop();save();drawAll()}
+function penUI(){$('er').classList.toggle('on',!!pen.e);$('sws').innerHTML=COLS.map(c=>`<span class="sw${pen.c==c&&!pen.e?' on':''}" style="background:${c}" onclick="pen.c='${c}';pen.e=0;penUI()"></span>`).join('')}
+
+/* araçlar */
+function setTool(t){tool=t;document.body.classList.toggle('draw',t=='draw');
+ ['sel','draw','stk','pg'].forEach(n=>$('t_'+n).classList.toggle('on',n==t));
+ $('penp').classList.toggle('show',t=='draw');$('stk').classList.toggle('show',t=='stk');$('pgp').classList.toggle('show',t=='pg');
+ if(t=='pg')pgPanel();if(t=='draw')penUI();showSel()}
+$('stk').innerHTML=EM.map(e=>`<button onclick="add({t:'st',s:80,v:'${e}'});setTool('sel')">${e}</button>`).join('');
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const m=new Image();m.onload=()=>{const k=Math.min(1,520/Math.max(m.width,m.height)),c=document.createElement('canvas');c.width=m.width*k;c.height=m.height*k;c.getContext('2d').drawImage(m,0,0,c.width,c.height);setTool('sel');add({t:'img',s:260,x:200,y:300,r:-3,v:c.toDataURL('image/jpeg',.65)})};m.src=r.result};r.readAsDataURL(f);e.target.value=''};
+
+/* sayfalar */
+let newBg='lined';
+function go(i){const d=i>cur?1:-1;cur=Math.max(0,Math.min(ord().length-1,i));sel=null;render();$('stage').animate([{opacity:.2,transform:`scale(${fit()}) rotateY(${d*-60}deg)`},{opacity:1,transform:`scale(${fit()})`}],{duration:350,easing:'ease-out'})}
+function nav(d){if(cur+d>=0&&cur+d<ord().length)go(cur+d)}
+function pgPanel(){const p=P(),o=ord();let h=`<div class="row"><b style="font-family:Caveat;font-size:22px">Sayfa ayarları</b></div>`;
+ if(p.cover)h+=`<div class="row">Kapak rengi <input type="color" value="${p.bg}" oninput="P().bg=this.value;save();render()"></div>`;
+ else h+=`<div class="row"><input type="text" value="${p.title.replace(/"/g,'&quot;')}" oninput="P().title=this.value;$('ttl').textContent=this.value;save()"><select onchange="P().bg=this.value;save();render()">${Object.keys(BGN).map(k=>`<option value="${k}"${p.bg==k?' selected':''}>${BGN[k]}</option>`).join('')}</select></div>`;
+ h+=`<div class="row"><b>Tüm sayfalar</b></div>`+o.map((id,i)=>`<div class="pr"><span class="${id==p.id?'on':''}" onclick="go(${i})">${S.p[id].cover?'📕 Kapak':S.p[id].title}</span>${i>1?`<button class="b" onclick="mv(${i},-1)">⬆️</button>`:''}${i>0&&i<o.length-1?`<button class="b" onclick="mv(${i},1)">⬇️</button>`:''}${i>0?`<button class="b" onclick="delPg(${i})">🗑️</button>`:''}</div>`).join('');
+ h+=`<div class="row"><select onchange="newBg=this.value">${Object.keys(BGN).map(k=>`<option value="${k}"${newBg==k?' selected':''}>${BGN[k]}</option>`).join('')}</select><button class="b" onclick="newPg()">➕ Yeni sayfa</button></div>`;
+ $('pgp').innerHTML=h}
+function newPg(){const id=uid();S.p[id]={id,title:'Yeni sayfa',bg:newBg,str:[],items:[]};S.order.push(id);dirty.add('_meta');save(id);go(ord().length-1);pgPanel()}
+function mv(i,d){const o=S.order;[o[i],o[i+d]]=[o[i+d],o[i]];dirty.add('_meta');save();cur=ord().indexOf(curId);pgPanel()}
+function delPg(i){const id=ord()[i];if(!confirm(S.p[id].title+' sayfası silinsin mi?'))return;S.order=S.order.filter(x=>x!=id);delete S.p[id];dirty.add('_meta');dirty.add(id);save();go(Math.min(i,ord().length-1))}
+
+/* bulut */
+function cloud(){if(!FB){alert('Senkronizasyon kapalı: index.html içindeki FB ayarına Firebase config\'ini yapıştır.');return}
+ if(auth.currentUser){if(confirm('Hesaptan çıkış yapılsın mı?'))auth.signOut();return}
+ const g=new firebase.auth.GoogleAuthProvider();auth.signInWithPopup(g).catch(()=>auth.signInWithRedirect(g))}
+if(FB&&window.firebase){firebase.initializeApp(FB);auth=firebase.auth();db=firebase.firestore();db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+ auth.onAuthStateChanged(u=>{if(!u){sync('giriş yap');return}sync('⏳');first=1;
+  cl().onSnapshot(sn=>{
+   if(first){if(sn.metadata.fromCache&&sn.empty)return;first=0;if(sn.empty){S.order.forEach(i=>dirty.add(i));dirty.add('_meta');push();return}}
+   sn.docChanges().forEach(c=>{const d=c.doc;if(d.metadata.hasPendingWrites)return;
+    if(d.id=='_meta')S.order=d.data().order;else if(c.type=='removed')delete S.p[d.id];else S.p[d.id]=JSON.parse(d.data().j)});
+   localStorage.dh=JSON.stringify(S);cur=Math.max(0,ord().indexOf(curId));pend=1;flush();if(!sn.metadata.hasPendingWrites)sync('✓')})})}
+
+render();
+</script></body></html>
